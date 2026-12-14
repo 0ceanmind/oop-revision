@@ -59,6 +59,143 @@ const two = machineSlide({
   ],
 });
 
+
+/* Your turn: a live lab. Right arrow runs the program line by line; then the room can drag
+   numbers, spawn an object, or set a reference to null (W04 garbage collection, W07 NullPointerException). */
+const LAB_LINES = [
+  ['section1 = new', (S) => S.mk('section1', 'a')],
+  ['section2 = new', (S) => S.mk('section2', 'b')],
+  ['section1.sectionName', (S) => S.set('a', 'name', '"OOP Section A"')],
+  ['section1.capacity', (S) => S.set('a', 'cap', S.val.a)],
+  ['section2.sectionName', (S) => S.set('b', 'name', '"OOP Section B"')],
+  ['section2.capacity', (S) => S.set('b', 'cap', S.val.b)],
+  ['print1', () => {}],
+  ['print2', () => {}],
+];
+const lab = {
+  ch, name: 'Your turn: change the program', src: 'W03 · Example 3 · W04 · Garbage Collection · W07 · Common runtime exceptions',
+  steps: 8,
+  html: `<style>
+    .lb { display: grid; grid-template-columns: 790px 1fr; grid-template-rows: 1fr 150px; gap: 26px; height: 100%; }
+    .lb .cd { padding: 24px 26px; font-family: var(--mono); font-size: 25px; line-height: 1.6; }
+    .lb .cd .ln { white-space: pre; padding: 0 12px; border-radius: 10px; color: var(--ink-2); opacity: .35; transition: opacity .4s, background .4s; }
+    .lb .cd .ln.done { opacity: 1; }
+    .lb .cd .ln.on { opacity: 1; background: var(--gold-soft); box-shadow: inset 0 0 0 1.5px rgba(242,193,78,.5); }
+    .lb .num { display: inline-block; padding: 0 12px; border-radius: 10px; background: rgba(255,180,138,.16); color: var(--num); cursor: ew-resize; user-select: none; touch-action: none; }
+    .lb .num:hover { background: rgba(255,180,138,.3); }
+    .lb .mem { position: relative; padding: 0; }
+    .lb .mem .label { position: absolute; left: 26px; top: 20px; }
+    .lb .pill { position: absolute; left: 26px; font-family: var(--mono); font-size: 27px; padding: 10px 20px; border-radius: 999px; border: 2px solid var(--gold); background: rgba(8,14,34,.9); z-index: 2; }
+    .lb .pill.null { border-color: var(--line-2); color: var(--mute); }
+    .lb .ob { position: absolute; width: 500px; padding: 12px 20px; border-radius: 20px; background: var(--panel-2); border: 1.5px solid var(--line-2); font-family: var(--mono); cursor: grab; touch-action: none; z-index: 2; box-shadow: var(--shadow); transition: opacity .6s, filter .6s; }
+    .lb .ob .h { font-size: 23px; color: var(--gold); display: flex; justify-content: space-between; }
+    .lb .ob .h small { font-size: 18px; color: var(--mute); }
+    .lb .ob .r { font-size: 23px; display: flex; justify-content: space-between; gap: 16px; padding: 3px 8px; border-radius: 8px; margin-top: 3px; }
+    .lb .ob.gone { opacity: .4; filter: grayscale(1); border-style: dashed; }
+    .lb svg.wr { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+    .lb svg.wr path { fill: none; stroke: var(--ref); stroke-width: 3.5; stroke-dasharray: 14 11; animation: flow 1.1s linear infinite; }
+    .lb .con { grid-column: 1 / -1; display: flex; align-items: center; gap: 36px; padding: 20px 30px; }
+    .lb .con .label { width: 150px; flex: none; }
+    .lb .con .o { font-family: var(--mono); font-size: 29px; line-height: 1.45; color: var(--out); flex: 1; }
+    .lb .con .o .e { color: var(--err); }
+    .lb .acts { position: absolute; right: 0; top: -92px; display: flex; gap: 14px; }
+    .lb .acts button { font-size: 24px; padding: 12px 24px; border-radius: 999px; border: 1.5px solid var(--line-2); background: rgba(10,18,44,.9); color: var(--ink); transition: border-color .3s, transform .3s; }
+    .lb .acts button:hover { border-color: var(--gold); transform: translateY(-2px); }
+    .lb .acts button code { font-family: var(--mono); color: var(--gold); }
+  </style>
+  <h2 class="t" style="font-size:62px">Your turn: <em>change the program</em>.</h2>
+  <div class="body"><div class="lb">
+    <div class="acts"><button data-a="new"><code>new</code> object</button><button data-a="null">section2 = <code>null</code></button><button data-a="pred">Predict mode</button></div>
+    <div class="cd panel"></div>
+    <div class="mem panel"><div class="label">Memory · drag the objects</div><svg class="wr"></svg></div>
+    <div class="con panel"><div class="label">Console</div><div class="o"></div></div>
+  </div></div>`,
+  mount(el) {
+    const S = this.S = { val: { a: 22.5, b: 18.0, c: 30.0 }, objs: {}, vars: {}, ran: 0, pred: false, extra: false, pos: {} };
+    const cd = el.querySelector('.cd'), mem = el.querySelector('.mem'), wr = el.querySelector('.wr'), out = el.querySelector('.con .o');
+    const num = (id) => `<span class="num" data-id="${id}">${S.val[id].toFixed(1)}</span>`;
+    const code = () => [
+      `<span class="tk-type">CourseSection</span> section1 = <span class="tk-kw">new</span> <span class="tk-type">CourseSection</span>();`,
+      `<span class="tk-type">CourseSection</span> section2 = <span class="tk-kw">new</span> <span class="tk-type">CourseSection</span>();`,
+      ...(S.extra ? [`<span class="tk-type">CourseSection</span> section3 = <span class="tk-kw">new</span> <span class="tk-type">CourseSection</span>();`] : []),
+      `section1.sectionName = <span class="tk-str">"OOP Section A"</span>;`,
+      `section1.capacity = ${num('a')};`,
+      `section2.sectionName = <span class="tk-str">"OOP Section B"</span>;`,
+      `section2.capacity = ${num('b')};`,
+      `System.out.println(section1.sectionName\n    + ": " + section1.capacity);`,
+      `System.out.println(section2.sectionName\n    + ": " + section2.capacity);`,
+    ];
+    S.mk = (v, id) => { S.objs[id] = { name: 'null', cap: '0.0', gone: false }; S.vars[v] = id; };
+    S.set = (id, k, v) => { if (!S.objs[id]) return; S.objs[id][k] = k === 'cap' ? (+v).toFixed(1) : v; S.flash = id + k; };
+    const place = { a: [370, 58], b: [370, 222], c: [370, 386] };
+    this.render = () => {
+      const lines = code(), off = S.extra ? 1 : 0;
+      cd.innerHTML = lines.map((l, i) => { const j = i < 2 ? i : i - off; const st = (S.extra && i === 2) ? 'done' : j < S.ran - 1 ? 'done' : j === S.ran - 1 ? 'on' : ''; return `<div class="ln ${st}">${l}</div>`; }).join('');
+      cd.querySelectorAll('.num').forEach((n) => n.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); e.preventDefault(); const id = n.dataset.id, x0 = e.clientX, v0 = S.val[id];
+        const mv = (ev) => { S.val[id] = Math.max(0, Math.min(99.5, Math.round((v0 + (ev.clientX - x0) / (window.__scale || 1) / 10) * 2) / 2)); n.textContent = S.val[id].toFixed(1);
+          const li = id === 'a' ? 3 : 5; if (S.ran >= li + 1 && S.objs[id]) { S.set(id, 'cap', S.val[id]); this.heap(); } };
+        const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+        addEventListener('pointermove', mv); addEventListener('pointerup', up);
+      }));
+      this.heap();
+    };
+    this.heap = () => {
+      mem.querySelectorAll('.ob, .pill').forEach((n) => n.remove());
+      Object.entries(S.vars).forEach(([v, id], i) => {
+        const p = document.createElement('div'); p.className = 'pill' + (id ? '' : ' null'); p.dataset.v = v; p.textContent = id ? v : v + ' = null';
+        p.style.top = 74 + i * 164 + 'px'; mem.appendChild(p);
+      });
+      Object.entries(S.objs).forEach(([id, o]) => {
+        const b = document.createElement('div'); b.className = 'ob' + (o.gone ? ' gone' : ''); b.dataset.o = id;
+        const [x, y] = S.pos[id] || place[id]; b.style.left = x + 'px'; b.style.top = y + 'px';
+        b.innerHTML = `<div class="h"><span>CourseSection</span><small>${o.gone ? 'eligible for GC' : 'object'}</small></div><div class="r"><span>sectionName</span><span>${o.name}</span></div><div class="r" data-f="cap"><span>capacity</span><span>${o.cap}</span></div>`;
+        mem.appendChild(b);
+        if (S.born === id) { window.gsap.from(b, { scale: .3, opacity: 0, y: -50, duration: .9, ease: 'back.out(1.6)', onUpdate: this.wires }); S.born = null; }
+        if (S.flash && S.flash.startsWith(id)) { window.gsap.fromTo(b.querySelector('[data-f="cap"]'), { backgroundColor: 'rgba(242,193,78,.45)' }, { backgroundColor: 'rgba(242,193,78,0)', duration: 1.2 }); }
+        b.addEventListener('pointerdown', (e) => {
+          e.stopPropagation(); const sx = e.clientX, sy = e.clientY, [ox, oy] = S.pos[id] || place[id], sc = window.__scale || 1;
+          const mv = (ev) => { S.pos[id] = [ox + (ev.clientX - sx) / sc, oy + (ev.clientY - sy) / sc]; b.style.left = S.pos[id][0] + 'px'; b.style.top = S.pos[id][1] + 'px'; this.wires(); };
+          const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+          addEventListener('pointermove', mv); addEventListener('pointerup', up);
+        });
+      });
+      S.flash = null;
+      this.wires(); this.out();
+    };
+    this.wires = () => {
+      let h = '';
+      for (const [v, id] of Object.entries(S.vars)) {
+        if (!id) continue; const a = mem.querySelector(`[data-v="${v}"]`), b = mem.querySelector(`[data-o="${id}"]`); if (!a || !b) continue;
+        const x1 = a.offsetLeft + a.offsetWidth, y1 = a.offsetTop + a.offsetHeight / 2, x2 = b.offsetLeft, y2 = b.offsetTop + 28, mx = (x1 + x2) / 2;
+        h += `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
+      }
+      wr.innerHTML = h;
+    };
+    this.out = () => {
+      if (S.pred) { out.innerHTML = '<span style="color:var(--mute)">Predict the output, then press Predict mode again to reveal.</span>'; return; }
+      const pr = (v) => { const id = S.vars[v]; if (id === null) return `<span class="e">NullPointerException</span> <span style="color:var(--mute)">(${v} is null where an object is required)</span>`; const o = S.objs[id]; return `${o.name.replace(/"/g, '')}: ${o.cap}`; };
+      const l = []; if (S.ran > 6) l.push(pr('section1')); if (S.ran > 7) l.push(pr('section2'));
+      out.innerHTML = l.join('<br>') || '<span style="color:var(--mute)">Nothing printed yet. Press the right arrow to run the next line.</span>';
+    };
+    el.querySelectorAll('.acts button').forEach((b) => (b.onclick = (e) => {
+      e.stopPropagation(); const a = b.dataset.a;
+      if (a === 'pred') { S.pred = !S.pred; b.textContent = S.pred ? 'Reveal output' : 'Predict mode'; this.out(); }
+      if (a === 'null' && S.vars.section2) { const id = S.vars.section2; S.vars.section2 = null; if (!Object.values(S.vars).includes(id)) S.objs[id].gone = true; this.heap(); }
+      if (a === 'new' && !S.extra && S.ran >= 2) { S.extra = true; S.mk('section3', 'c'); S.born = 'c'; this.render(); }
+    }));
+  },
+  step(i) {
+    const S = this.S;
+    const keep = { extra: S.extra };
+    S.objs = {}; S.vars = {}; S.ran = 0;
+    for (let k = 0; k < i; k++) { LAB_LINES[k][1](S); S.ran = k + 1; }
+    if (i >= 1 && i <= 2) S.born = i === 1 ? 'a' : 'b';
+    if (keep.extra && i >= 2) { S.mk('section3', 'c'); } else S.extra = false;
+    this.render();
+  },
+};
+
 const stateTime = {
   ch, name: 'State changes over time', src: 'W03 · State Changes Over Time · Example 4',
   steps: 3,
@@ -232,4 +369,4 @@ const thisSlide = {
   step(i, el) { el.querySelector('.r1').textContent = i >= 3 ? '3' : '0'; },
 };
 
-export default [open, design, two, stateTime, anatomy, valid, access, encap, thisSlide];
+export default [open, design, two, lab, stateTime, anatomy, valid, access, encap, thisSlide];

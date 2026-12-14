@@ -7,3 +7,4 @@ CLAUDE.md
 .impeccable/mocks/
 .impeccable/config.local.json
 node_modules/
+spikes/

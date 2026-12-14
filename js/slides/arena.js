@@ -161,15 +161,15 @@ function modSlide(m) {
       .md .ml.ins { background: var(--ok-soft); box-shadow: inset 4px 0 0 var(--out); }
       .md .ml.del { background: var(--err-soft); }
       .md .ml.del > div { text-decoration: line-through; text-decoration-color: var(--err); opacity: .7; }
-      .md .side { display: flex; flex-direction: column; gap: 18px; min-height: 0; }
-      .md .mod { padding: 20px 24px; display: flex; gap: 18px; align-items: flex-start; transition: border-color .5s, background .5s, opacity .5s; }
+      .md .side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+      .md .mod { padding: 16px 22px; display: flex; gap: 18px; align-items: flex-start; transition: border-color .5s, background .5s, opacity .5s; }
       .md .mod .n { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 24px; background: var(--bg-2); color: var(--ink-2); transition: background .5s, color .5s; }
       .md .mod p { font-size: 28px; line-height: 1.3; color: var(--ink-2); }
       .md .mod.cur { border-color: var(--gold); background: var(--gold-soft); }
       .md .mod.cur .n { background: var(--gold); color: var(--gold-ink); }
       .md .mod.done .n { background: var(--out); color: #04120c; }
       .md .mod.todo { opacity: .5; }
-      .md .con { margin-top: auto; padding: 20px 26px; font-family: var(--mono); font-size: 28px; line-height: 1.45; color: var(--out); min-height: 120px; }
+      .md .con { margin-top: auto; padding: 18px 24px; font-family: var(--mono); font-size: 25px; line-height: 1.34; color: var(--out); min-height: 120px; }
       .md .con .label { font-family: var(--sans); }
       .md .con .vf { font-family: var(--sans); font-size: 21px; color: var(--mute); margin-top: 8px; }
     </style>
@@ -178,7 +178,7 @@ function modSlide(m) {
       <div class="cp panel"><div class="code mcode">${m.lines.map((l) => `<div class="ml"><div>${hlLine(l[0]) || ' '}</div></div>`).join('')}</div></div>
       <div class="side">
         ${m.mods.map((t, k) => `<div class="mod panel"><span class="n">${k + 1}</span><p>${esc(t)}</p></div>`).join('')}
-        <div class="con panel"><div class="label">Expected output</div><div class="lines3"></div></div>
+        <div class="con panel"><div class="label">Expected output · verified in Java</div><div class="lines3"></div></div>
       </div>
     </div></div>`,
     mount(el) {
@@ -197,7 +197,7 @@ function modSlide(m) {
       });
       el.querySelectorAll('.mod').forEach((d, k) => { d.className = 'mod panel ' + (k + 1 === i ? 'cur' : k + 1 < i || i >= 4 ? 'done' : 'todo'); });
       const con = el.querySelector('.lines3');
-      con.innerHTML = i >= 4 ? m.out.split('\n').map((l, k) => `<div style="animation:popIn .4s ${k * 0.12}s var(--ease) both">${esc(l)}</div>`).join('') + '<div class="vf">This solution was compiled and run; Java prints exactly this.</div>' : '<span class="mutec" style="font-family:var(--sans);font-size:24px">Apply the modifications first.</span>';
+      con.innerHTML = i >= 4 ? m.out.split('\n').map((l, k) => `<div style="animation:popIn .4s ${k * 0.12}s var(--ease) both">${esc(l)}</div>`).join('')  : '<span class="mutec" style="font-family:var(--sans);font-size:24px">Apply the modifications first.</span>';
     },
   };
 }
@@ -226,7 +226,8 @@ const recap = {
   <div class="body"><div class="rc">${TRAPS.map((t, k) => `<div class="panel" data-s="1" style="transition-delay:${k * 0.07}s"><p>${esc(t[0])}</p><span>${t[1]}<i>${t[2]}</i></span></div>`).join('')}</div></div>`,
 };
 const thanks = {
-  ch, name: 'Thank you', src: 'CAT | NUST · Fall 2026/2027', cls: 'opener', steps: 0,
+  ch, name: 'Thank you', src: 'CAT | NUST · Fall 2026/2027', cls: 'opener', steps: 1,
+  step(i) { if (i === 1) setTimeout(() => window.__deck.map(), 200); },
   html: `<h1 class="big" data-s="0">Thank you.</h1>
     <div class="wk" data-s="0" data-fx="left" style="transition-delay:.15s">Questions and discussion</div>
     <div class="keys"><span data-s="0" style="transition-delay:.3s">Final class test · Wednesday 16 December 2026</span></div>`,

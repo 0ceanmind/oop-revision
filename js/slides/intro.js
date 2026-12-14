@@ -3,7 +3,7 @@ const cover = {
   steps: 0,
   html: `<style>
     .cv { position: absolute; inset: 84px 112px 120px; display: grid; grid-template-columns: 1fr 760px; gap: 80px; align-items: center; }
-    .cv h1 { font-size: 136px; line-height: 0.96; font-weight: 600; letter-spacing: -0.045em; }
+    .cv h1 { font-size: 132px; line-height: 1.02; font-weight: 600; letter-spacing: -0.045em; }
     .cv h1 span { display: block; animation: rise 1.1s var(--ease) both; }
     .cv h1 span:nth-child(2) { animation-delay: .12s; color: var(--gold); }
     .cv .sub { font-size: 40px; color: var(--ink-2); margin-top: 36px; line-height: 1.3; animation: rise 1s .3s var(--ease) both; }
@@ -33,6 +33,7 @@ const cover = {
       <h1><span>Object Oriented</span><span>Programming</span></h1>
       <p class="sub">Final class test revision. Java, Weeks 2 to 7, and the full mock exam.</p>
       <p class="who"><b>Dr. Hani Qusa</b> &nbsp;·&nbsp; CAT | NUST &nbsp;·&nbsp; Fall 2026/2027<br>Final class test due Wednesday 16 December 2026</p>
+      <p class="who" style="margin-top:34px;color:var(--ink-2)"><kbd>&rarr;</kbd> travel &nbsp; <kbd>M</kbd> map of the whole course &nbsp; <kbd>F</kbd> full screen</p>
     </div>
     <div class="bp">
       <div class="cls"><div class="h">class StudentProfile</div>

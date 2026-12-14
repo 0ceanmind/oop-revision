@@ -115,7 +115,7 @@ export function createMachine(root, { code, trace, max = 34, noteless = false })
           const changed = old && k in old && old[k] !== v;
           return `<div class="var${isNew ? '' : ' noanim'}${changed ? ' flash' : ''}" data-k="${esc(k)}"><span class="k">${esc(k)}</span>${valHTML(v)}</div>`;
         }).join('');
-        return `<div class="frame"><div class="fname">${esc(f.name)}</div>${rows || '<div class="var noanim" style="opacity:.4"><span class="k">&nbsp;</span></div>'}</div>`;
+        return `<div class="sframe"><div class="fname">${esc(f.name)}</div>${rows || '<div class="var noanim" style="opacity:.4"><span class="k">&nbsp;</span></div>'}</div>`;
       }).reverse().join('');
     }
     // heap
@@ -185,9 +185,9 @@ export function createMachine(root, { code, trace, max = 34, noteless = false })
       const x1 = (a.left + a.width / 2 - box.left) / sc, y1 = (a.top + a.height / 2 - box.top) / sc;
       const x2 = (b.left - box.left) / sc - 4, y2 = (b.top - box.top) / sc + 26;
       const mx = (x1 + x2) / 2;
-      const fname = row.closest('.frame').querySelector('.fname').textContent;
+      const fname = row.closest('.sframe').querySelector('.fname').textContent;
       const isNew = !prevRefs.has(fname + row.dataset.k + '@' + dot.dataset.to);
-      html += `<path class="${isNew ? 'new' : ''}" pathLength="1" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/><circle cx="${x2}" cy="${y2}" r="6"/>`;
+      html += `<path class="${isNew ? 'new' : 'flow'}" pathLength="1" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/><circle cx="${x2}" cy="${y2}" r="6"/>`;
     });
     svg.setAttribute('viewBox', `0 0 ${box.width / sc} ${box.height / sc}`);
     svg.innerHTML = html;

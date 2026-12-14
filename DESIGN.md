@@ -1,37 +1,41 @@
-# Design: Live Machine
+# Design: The OOP Atlas
 
-Recorded from the shipped build (css/style.css, js/machine.js). Dark is the default; `T` toggles light.
+Recorded from the shipped build (css/style.css, js/engine.js, js/machine.js). Dark only.
 
-## Stage
-- Fixed 1920 x 1080 canvas, scaled uniformly to the window and centred. Slide padding 84 / 112 / 120 px.
-- Chrome sits in the bottom 40 px band: source citation (left), chapter progress pills (centre), slide count (right), 4 px gold progress line on the bottom edge.
+## World
+- One world, about 45,000 x 24,000 units. Every slide is a 1920 x 1080 frame placed in it: each week is a cluster of
+  frames (4 columns, snake order) under a glowing world with a giant label. Clusters follow a two-row route.
+- Camera: `{x, y, s}`. Moving to the next slide pans with a gentle zoom dip (1.25 s); moving between weeks dips out
+  to show the map, then dives in (2.4 s). `M` flies to the whole map; any frame thumbnail is clickable.
+- Far frames render as ghost cards (week tag + slide name); only the visited frame mounts its live content.
+- Sky: a canvas of 520 parallax stars that drift with the camera and twinkle. Routes between worlds flow.
 
 ## Colour tokens
-| Token | Dark | Light | Job |
-|---|---|---|---|
-| --bg | #070b18 | #f4f1ea | stage field |
-| --panel / --panel-2 | #0f1831 / #142042 | #ffffff / #f6f2e8 | code sheets, cards, objects |
-| --ink / --ink-2 / --mute | #f3efe6 / #c9cede / #8e98b8 | #0f1638 / #2b3358 / #5a6283 | text levels |
-| --gold | #e8b84a | #a8740a | active line, emphasis, objects being created |
-| --ref | #86adff | #2852c8 | references and reference arrows |
-| --out | #74e0b4 | #0b7a52 | console output, correct answers |
-| --err | #ff8270 | #c0392b | exceptions, blocked access, wrong answers |
+| Token | Value | Job |
+|---|---|---|
+| --bg | #03050d | space |
+| --panel / --panel-2 | rgba(12,21,48,.82) / rgba(20,34,74,.9) | code sheets, cards, objects (stars show through) |
+| --ink / --ink-2 / --mute | #eef3ff / #c3cde8 / #8291ba | text levels |
+| --gold | #f2c14e | worlds, active line, emphasis |
+| --ref | #79e3ff | references, threads, routes |
+| --out | #7ef0b8 | console output, correct answers |
+| --err | #ff7d6e | exceptions, blocked access, wrong answers |
 
 ## Type
-- Words: Schibsted Grotesk (self-hosted, variable 400 to 900). Titles 62 to 72 px, openers 150 px, body 28 to 40 px.
-- Code: JetBrains Mono (self-hosted), ligatures and contextual alternates off so `--`, `++`, `>=` show literally. Code auto-fits its panel up to 34 px.
+- Schibsted Grotesk (self-hosted variable) for words; JetBrains Mono (ligatures off) for code, auto-fitted up to 34 px.
 
-## Components
-- **Execution Stage** (`machineHTML` / `createMachine`): code sheet with a gold spotlight bar that glides to the active line; Stack and Heap columns with SVG reference arrows drawn on change; console that types new lines; one-sentence narration under the code; "Predict the output" pulse before reveals.
-- **Diagram** (`diagram()`): absolutely placed nodes with cubic SVG connectors that draw in (`stroke-dashoffset`) per build step. Node variants: gold, ref, ok, err, ghost.
-- **Compare**: two-column contrast panels, list items reveal one per step.
-- **Arena**: choose (4 option buttons, keys 1 to 4), match (zoom-focus columns, keys 1 to 3), modify (line-level diff with collapse/expand rows and checked modification list).
+## Signature components
+- **Week world**: planet with a breathing halo, topics orbiting on a tilted ring in pseudo-3D (front chips larger, brighter).
+- **Execution Stage**: code with a breathing gold spotlight, stack and heap with flowing reference threads, typing console.
+- **Your turn lab** (W03): run line by line, drag numbers, spawn an object, set `section2 = null` to show garbage
+  collection eligibility and a NullPointerException, drag objects around.
+- **Arena**: choose (keys 1 to 4), match (zoom-focus), modify (live line diff).
 
 ## Motion
-- One ease family: `cubic-bezier(0.2, 0.75, 0.1, 1)` for entrances, `cubic-bezier(0.65, 0, 0.25, 1)` for drawn lines.
-- Slides: fade, 28 px rise, 6 px blur release, 0.7 to 0.9 s. Build steps: fade plus 22 px rise.
-- `prefers-reduced-motion` collapses all durations.
+- GSAP 3.15 (self-hosted, lag smoothing off so motion finishes on time on slow machines).
+- Titles split into words that rise out of a blur on arrival; build steps release a blur as they appear.
 
-## Rules
-- No emojis, no em dashes, no icon fonts. Every slide cites its source lecture and example.
-- Every program output on screen is produced by `node verify/check.mjs` against Java 21.
+## Quality gates
+- `node verify/check.mjs`: every program output on screen equals Java 21 output.
+- `verify/overlap.js`: walks every slide's final state and reports text overlapping text, spilling out of its card,
+  or leaving the frame.

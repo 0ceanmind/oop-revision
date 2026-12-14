@@ -24,7 +24,12 @@ lectures, code blocks with static output, a quiz at the end. Text heavy, nothing
 Critique of A: step-through alone can feel like a debugger, slow for a live audience.
 Fix: borrow C's "Predict, then reveal" beat, and keep each machine to 3 to 6 steps.
 
-**Chosen: A + C, "Live Machine".** One idea per screen, the idea is a machine that runs.
+**v1 chosen: A + C, "Live Machine".** Rejected by the user on 14 Dec 2026 as static, boxy and idle, with overlaps.
+
+**v2 chosen (user picked from three live prototypes): "The OOP Atlas".** The whole course is one star map.
+Every slide is a place on it; the camera flies between places, dipping out to show where you are, then diving in.
+Weeks are glowing worlds with their topics in orbit. Press M for the map; click any slide to fly there.
+The Live Machine survives inside the atlas as the way code is shown, plus a hands-on "Your turn" lab in W03.
 
 ## 3. Cross-domain inspiration
 - Theatre lighting: a single spotlight on the active line of code; everything else dims.
