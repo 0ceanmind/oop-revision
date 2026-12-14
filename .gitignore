@@ -1,0 +1,9 @@
+# Course materials stay private: they are the instructor's files.
+*.pdf
+Endterm Test Intructions.txt
+CLAUDE.md
+.claude/
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/config.local.json
+node_modules/
