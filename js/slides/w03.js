@@ -112,7 +112,7 @@ const lab = {
   </div></div>`,
   mount(el) {
     const S = this.S = { val: { a: 22.5, b: 18.0, c: 30.0 }, objs: {}, vars: {}, ran: 0, pred: false, extra: false, pos: {} };
-    const cd = el.querySelector('.cd'), mem = el.querySelector('.mem'), wr = el.querySelector('.wr'), out = el.querySelector('.con .o');
+    const cdp = el.querySelector('.cd'); cdp.innerHTML = '<div class="cdl"></div>'; const cd = cdp.querySelector('.cdl'), mem = el.querySelector('.mem'), wr = el.querySelector('.wr'), out = el.querySelector('.con .o');
     const num = (id) => `<span class="num" data-id="${id}">${S.val[id].toFixed(1)}</span>`;
     const code = () => [
       `<span class="tk-type">CourseSection</span> section1 = <span class="tk-kw">new</span> <span class="tk-type">CourseSection</span>();`,

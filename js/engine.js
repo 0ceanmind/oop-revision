@@ -265,6 +265,7 @@ function show(i, atEnd = false) {
     mounted.forEach((m) => m !== mine && unmount(m));
     mounted = [mine];
     def.mount && def.mount.call(ctx, el);
+    decorateCode(el);
     mine.max = stepsOf(def, el);
     step = atEnd ? mine.max : 0;
     if (window.__fast) el.style.opacity = 1; else { gsap.to(el, { opacity: 1, duration: 0.6 }); titleIn(el); }
@@ -298,10 +299,49 @@ function closeMap(back) { mapOpen = false; mapHint.classList.remove('on'); if (b
 
 window.__deck = { next, prev, go: (i, end) => show(i, !!end), get step() { return step; }, get flying() { return !!flight; }, map: toggleMap };
 
+/* ---------------- Copy code ---------------- */
+function panelCode(panel) {
+  const rows = panel.querySelectorAll('.ml');
+  if (rows.length) return [...rows].filter((r) => !r.classList.contains('hid') && !r.classList.contains('del')).map((r) => r.textContent.replace(/\s+$/, '')).join('\n');
+  const lns = panel.querySelectorAll('.ln');
+  if (lns.length) return [...lns].map((r) => r.textContent.replace(/ /g, ' ').replace(/\s+$/, '')).join('\n');
+  const pre = panel.querySelector('pre');
+  if (pre) return pre.textContent;
+  return (panel.querySelector('.code') || panel).innerText;
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  }
+}
+function flashCopied(btn, ok) {
+  btn.textContent = ok ? 'Copied' : 'Copy failed'; btn.classList.toggle('ok', ok);
+  clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = 'Copy code'; btn.classList.remove('ok'); }, 1600);
+}
+function decorateCode(el) {
+  const panels = [...el.querySelectorAll('.panel')].filter((p) => p.querySelector('.code, pre, .ln, .ml') && !p.querySelector('.panel'));
+  panels.forEach((p) => {
+    if (p.querySelector(':scope > .copybtn')) return;
+    if (getComputedStyle(p).position === 'static') p.style.position = 'relative';
+    const b = document.createElement('button');
+    b.className = 'copybtn'; b.type = 'button'; b.textContent = 'Copy code'; b.title = 'Copy this code (Ctrl+C)';
+    b.addEventListener('click', async (e) => { e.stopPropagation(); flashCopied(b, await copyText(panelCode(p))); });
+    p.appendChild(b);
+  });
+}
+async function copyCurrent() {
+  if (!cur) return;
+  const p = cur.el.querySelector('.pc.foc') || [...cur.el.querySelectorAll('.panel')].find((x) => x.querySelector(':scope > .copybtn'));
+  if (!p) return;
+  flashCopied(p.querySelector(':scope > .copybtn'), await copyText(panelCode(p)));
+}
+
 /* ---------------- Input ---------------- */
 window.addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input, textarea')) return;
   const k = e.key;
+  if ((e.ctrlKey || e.metaKey) && (k === 'c' || k === 'C')) { if (!String(window.getSelection())) { e.preventDefault(); copyCurrent(); } return; }
   if (['ArrowRight', ' ', 'PageDown', 'Enter', 'ArrowDown'].includes(k)) { e.preventDefault(); if (mapOpen) closeMap(true); else e.shiftKey ? show(idx + 1) : next(); }
   else if (['ArrowLeft', 'PageUp', 'Backspace', 'ArrowUp'].includes(k)) { e.preventDefault(); if (mapOpen) closeMap(true); else e.shiftKey ? show(idx - 1) : prev(); }
   else if (k === 'Home') show(0);
@@ -312,6 +352,7 @@ window.addEventListener('keydown', (e) => {
   else if (cur && cur.def.key) cur.def.key.call(cur.ctx, k, cur.el);
 });
 stage.addEventListener('click', (e) => {
+  if (String(window.getSelection())) return; // selecting code to copy must not change slide
   if (e.target.closest('button, a, [data-click], #mini')) return;
   if (e.target === cv || e.target === stage || e.target === world || mapOpen) { const h = hitTest(e); if (h >= 0) { show(h); return; } if (mapOpen) return; }
   if (e.clientX < window.innerWidth * 0.18) prev(); else next();
