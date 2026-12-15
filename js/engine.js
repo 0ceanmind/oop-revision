@@ -39,80 +39,125 @@ SLIDES.forEach((s, i) => {
   pos[i] = { x: ox + col * GX, y: oy + row * GY };
 });
 const WORLD_W = 35400 + COLS * GX, WORLD_H = 15600 + 6 * GY + 400;
-world.style.width = WORLD_W + 'px'; world.style.height = WORLD_H + 'px';
 
-// routes between clusters, orbs and giant labels for the map view
+// Everything far away (stars, routes, worlds, labels, slide thumbnails) is drawn on ONE screen-sized
+// canvas. Only the slide you are visiting is real HTML, moved with a GPU transform. This keeps every
+// frame cheap: nothing huge is ever repainted.
 const clusterBox = (ch) => {
   const idx = SLIDES.map((s, i) => (s.ch === ch ? i : -1)).filter((i) => i >= 0);
   const xs = idx.map((i) => pos[i].x), ys = idx.map((i) => pos[i].y);
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs) + FW, y1: Math.max(...ys) + FH };
 };
-let routes = '';
-const order = CHAPTERS.map((c) => c.id);
-order.forEach((ch, k) => {
-  const b = clusterBox(ch);
-  const cx = (b.x0 + b.x1) / 2, top = b.y0;
-  // orb and giant label float above each cluster, never over a slide
-  const R = 1300, oy = top - 2500, ox = b.x0 + R / 2;
-  const halo = document.createElement('div'); halo.className = 'orb-halo';
-  Object.assign(halo.style, { left: ox - R * 1.6 + 'px', top: oy + R / 2 - R * 1.6 + 'px', width: R * 3.2 + 'px', height: R * 3.2 + 'px' });
-  const orb = document.createElement('div'); orb.className = 'orb';
-  Object.assign(orb.style, { left: ox - R / 2 + 'px', top: oy + 'px', width: R + 'px', height: R + 'px' });
-  world.append(halo, orb);
-  gsap.to(halo, { scale: 1.08, opacity: 0.75, duration: 4 + k * 0.3, yoyo: true, repeat: -1, ease: 'sine.inOut' });
-  const lab = document.createElement('div'); lab.className = 'wlabel';
-  const c = CHAPTERS[k];
-  lab.innerHTML = `<b>${c.tag}</b><span>${c.title}</span>`;
-  Object.assign(lab.style, { left: ox + R / 2 + 300 + 'px', top: oy + 150 + 'px' });
-  world.append(lab);
-  if (k) {
-    const p = clusterBox(order[k - 1]);
-    const ax = p.x0 + R / 2, ay = p.y0 - 2500 + R / 2, bx = ox, by = oy + R / 2;
-    routes += ax === bx ? `M${ax},${ay} C${ax + 7000},${ay} ${bx + 7000},${by} ${bx},${by} ` : `M${ax},${ay} Q${(ax + bx) / 2},${ay - 2600} ${bx},${by} `;
-  }
+const R = 1300;
+const worlds = CHAPTERS.map((c, k) => {
+  const b = clusterBox(c.id);
+  return { tag: c.tag, title: c.title, ox: b.x0 + R / 2, oy: b.y0 - 2500 + R / 2, k };
 });
-const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-svg.setAttribute('class', 'routes'); svg.setAttribute('width', WORLD_W); svg.setAttribute('height', WORLD_H);
-svg.innerHTML = `<path d="${routes}"/>`;
-world.prepend(svg);
-gsap.to(svg.querySelector('path'), { strokeDashoffset: -2800, duration: 8, repeat: -1, ease: 'none' });
-
-// frames with their ghost (what you see from far away)
-const frames = SLIDES.map((s, i) => {
-  const f = document.createElement('div');
-  f.className = 'frame';
-  f.style.left = pos[i].x + 'px'; f.style.top = pos[i].y + 'px';
-  const ch = CHAPTERS.find((c) => c.id === s.ch);
-  f.innerHTML = `<div class="fghost" data-i="${i}"><i>${ch.tag}</i><b>${s.name || ''}</b></div>`;
-  f.querySelector('.fghost').addEventListener('click', (e) => { e.stopPropagation(); show(i, false); });
-  world.appendChild(f);
-  return f;
+const routes = worlds.slice(1).map((w, k) => {
+  const a = worlds[k];
+  return a.ox === w.ox ? { a, b: w, c1: [a.ox + 7000, a.oy], c2: [w.ox + 7000, w.oy] } : { a, b: w, q: [(a.ox + w.ox) / 2, a.oy - 2600] };
 });
+const names = SLIDES.map((s) => s.name || '');
+const tags = SLIDES.map((s) => CHAPTERS.find((c) => c.id === s.ch).tag);
 
 /* ---------------- Camera ---------------- */
 const cam = { x: pos[0].x + FW / 2, y: pos[0].y + FH / 2, s: 1 };
 let stageScale = 1;
-const MAP = { x: WORLD_W / 2, y: WORLD_H / 2 - 1100, s: 0.94 * Math.min(FW / (WORLD_W + 3000), FH / (WORLD_H + 4200)) };
+const MAP = { x: WORLD_W / 2, y: WORLD_H / 2 + 600, s: 0.94 * Math.min(FW / (WORLD_W + 3000), FH / (WORLD_H + 4200)) };
 
-const sky = document.getElementById('sky');
-const sctx = sky.getContext('2d');
-const stars = Array.from({ length: 520 }, () => ({ x: Math.random() * 1920, y: Math.random() * 1080, z: Math.random() * 0.9 + 0.1, r: Math.random() * 1.6 + 0.35, t: Math.random() * 6.28 }));
-let tw = 0;
-function drawSky() {
-  sctx.clearRect(0, 0, 1920, 1080);
+const cv = document.getElementById('sky');
+const g = cv.getContext('2d');
+let Q = 1; // backing-store density
+function sizeCanvas() {
+  Q = Math.min(1.5, Math.max(1, (window.devicePixelRatio || 1) * stageScale));
+  cv.width = Math.round(1920 * Q); cv.height = Math.round(1080 * Q);
+}
+const stars = Array.from({ length: 380 }, () => ({ x: Math.random() * 1920, y: Math.random() * 1080, z: Math.random() * 0.9 + 0.1, r: Math.random() * 1.5 + 0.4, t: Math.random() * 6.28 }));
+let tw = 0, dash = 0;
+const live = new Set(); // indexes whose real HTML is mounted (their thumbnails are not drawn)
+
+function toScreen(x, y) { return [960 + (x - cam.x) * cam.s, 540 + (y - cam.y) * cam.s]; }
+function draw() {
+  g.setTransform(Q, 0, 0, Q, 0, 0);
+  g.clearRect(0, 0, 1920, 1080);
+  // stars, parallax
   for (const st of stars) {
     const px = (((st.x - cam.x * st.z * 0.045) % 1920) + 1920) % 1920;
     const py = (((st.y - cam.y * st.z * 0.045) % 1080) + 1080) % 1080;
-    sctx.globalAlpha = (0.25 + st.z * 0.6) * (0.75 + 0.25 * Math.sin(tw + st.t));
-    sctx.fillStyle = st.z > 0.8 ? '#ffe9b8' : '#cfe0ff';
-    sctx.beginPath(); sctx.arc(px, py, st.r * (0.7 + Math.min(cam.s, 1) * 0.5), 0, 6.283); sctx.fill();
+    g.globalAlpha = (0.25 + st.z * 0.6) * (0.75 + 0.25 * Math.sin(tw + st.t));
+    g.fillStyle = st.z > 0.8 ? '#ffe9b8' : '#cfe0ff';
+    g.fillRect(px, py, st.r * 1.3, st.r * 1.3);
+  }
+  g.globalAlpha = 1;
+  // world space
+  const s = cam.s;
+  g.setTransform(Q * s, 0, 0, Q * s, Q * (960 - cam.x * s), Q * (540 - cam.y * s));
+  const vx0 = cam.x - 960 / s, vy0 = cam.y - 540 / s, vx1 = cam.x + 960 / s, vy1 = cam.y + 540 / s;
+  // routes
+  g.strokeStyle = 'rgba(121,227,255,0.42)'; g.lineWidth = Math.max(80, 3 / s); g.lineCap = 'round';
+  g.setLineDash([60, 220]); g.lineDashOffset = -dash;
+  g.beginPath();
+  for (const r of routes) {
+    g.moveTo(r.a.ox, r.a.oy);
+    r.q ? g.quadraticCurveTo(r.q[0], r.q[1], r.b.ox, r.b.oy) : g.bezierCurveTo(r.c1[0], r.c1[1], r.c2[0], r.c2[1], r.b.ox, r.b.oy);
+  }
+  g.stroke(); g.setLineDash([]);
+  // worlds: halo, planet, label
+  for (const w of worlds) {
+    if (w.ox + 3000 < vx0 || w.ox - 3000 > vx1 || w.oy + 3000 < vy0 || w.oy - 3000 > vy1) { if (!(w.ox + 9000 > vx0 && w.ox < vx1 && w.oy + 2000 > vy0 && w.oy - 2000 < vy1)) continue; }
+    const pulse = 1 + 0.05 * Math.sin(tw * 0.4 + w.k);
+    const hr = R * 1.6 * pulse;
+    let gr = g.createRadialGradient(w.ox, w.oy, 0, w.ox, w.oy, hr);
+    gr.addColorStop(0, 'rgba(242,193,78,0.30)'); gr.addColorStop(0.4, 'rgba(242,193,78,0.07)'); gr.addColorStop(1, 'rgba(242,193,78,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(w.ox, w.oy, hr, 0, 6.283); g.fill();
+    gr = g.createRadialGradient(w.ox - R * 0.16, w.oy - R * 0.2, 0, w.ox, w.oy, R / 2);
+    gr.addColorStop(0, '#fff6da'); gr.addColorStop(0.3, '#f2c14e'); gr.addColorStop(0.65, '#a8721a'); gr.addColorStop(1, '#3a2608');
+    g.fillStyle = gr; g.beginPath(); g.arc(w.ox, w.oy, R / 2, 0, 6.283); g.fill();
+    g.textBaseline = 'top';
+    g.fillStyle = '#f2c14e'; g.font = '600 640px "JetBrains Mono", monospace'; g.fillText(w.tag, w.ox + R / 2 + 300, w.oy - R / 2 + 150);
+    g.fillStyle = '#eef3ff'; g.font = '700 440px "Schibsted Grotesk", sans-serif'; g.fillText(w.title, w.ox + R / 2 + 300, w.oy - R / 2 + 830);
+  }
+  // slide thumbnails
+  const showText = 140 * s > 4;
+  for (let i = 0; i < pos.length; i++) {
+    if (live.has(i)) continue;
+    const { x, y } = pos[i];
+    if (x + FW < vx0 || x > vx1 || y + FH < vy0 || y > vy1) continue;
+    g.fillStyle = i === hover ? 'rgba(24,36,80,0.85)' : 'rgba(10,18,44,0.6)';
+    g.strokeStyle = i === hover ? '#f2c14e' : 'rgba(121,227,255,0.24)';
+    g.lineWidth = Math.max(5, 1.5 / s);
+    g.beginPath(); g.roundRect(x, y, FW, FH, 56); g.fill(); g.stroke();
+    if (showText) {
+      g.textBaseline = 'alphabetic';
+      g.fillStyle = '#f2c14e'; g.font = '500 90px "JetBrains Mono", monospace'; g.fillText(tags[i], x + 110, y + FH - 320);
+      g.fillStyle = '#eef3ff'; g.font = '700 128px "Schibsted Grotesk", sans-serif';
+      wrapText(names[i], x + 110, y + FH - 200, FW - 220, 140);
+    }
   }
 }
-gsap.ticker.add(() => { tw += 0.02; drawSky(); });
+const wrapCache = new Map();
+function wrapText(t, x, y, maxW, lh) {
+  let lines = wrapCache.get(t);
+  if (!lines) {
+    lines = []; let line = '';
+    for (const w of t.split(' ')) { const test = line ? line + ' ' + w : w; if (g.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test; }
+    lines.push(line); lines = lines.slice(-2); wrapCache.set(t, lines);
+  }
+  lines.forEach((l, k) => g.fillText(l, x, y - (lines.length - 1 - k) * lh));
+}
+gsap.ticker.add(() => { tw += 0.02; dash += 6; draw(); placeFrames(); });
+window.__atlasDraw = () => { draw(); placeFrames(); };
 
+const frameEls = new Map(); // index -> element
+function placeFrames() {
+  for (const [i, el] of frameEls) {
+    const [sx, sy] = toScreen(pos[i].x, pos[i].y);
+    el.style.transform = `translate3d(${sx}px, ${sy}px, 0) scale(${cam.s})`;
+  }
+}
 function apply() {
-  world.style.transform = `translate(${960 - cam.x * cam.s}px, ${540 - cam.y * cam.s}px) scale(${cam.s})`;
   window.__scale = stageScale * cam.s;
+  placeFrames();
   const u = mini.querySelector('u');
   if (u) {
     const w = (FW / cam.s / WORLD_W) * 150, h = (FH / cam.s / WORLD_H) * 62;
@@ -123,10 +168,11 @@ function apply() {
 let flight = null;
 function fly(to, done) {
   if (flight) flight.kill();
+  if (window.__fast) { flight = null; Object.assign(cam, { x: to.x, y: to.y, s: to.s }); apply(); done && done(); return; }
   const d = Math.hypot(to.x - cam.x, to.y - cam.y);
   const far = d > 4000;
-  const dur = window.__fast ? 0.05 : far ? 2.4 : d > 10 ? 1.25 : 0.6;
-  const dip = far ? Math.max(MAP.s * 1.6, Math.min(0.18, 2200 / d)) : Math.min(cam.s, to.s) * (d > 10 ? 0.72 : 1);
+  const dur = window.__fast ? 0.05 : far ? 2.2 : d > 10 ? 1.1 : 0.6;
+  const dip = far ? Math.max(MAP.s * 1.6, Math.min(0.18, 2200 / d)) : Math.min(cam.s, to.s) * (d > 10 ? 0.74 : 1);
   world.classList.add('flying');
   flight = gsap.timeline({ onUpdate: apply, onComplete: () => { world.classList.remove('flying'); flight = null; apply(); done && done(); } })
     .to(cam, { x: to.x, y: to.y, duration: dur, ease: 'power3.inOut' }, 0)
@@ -137,6 +183,7 @@ function fly(to, done) {
 function fit() {
   stageScale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
   stage.style.transform = `scale(${stageScale}) translate(-50%, -50%)`;
+  sizeCanvas();
   apply();
   window.dispatchEvent(new Event('stage-resize'));
 }
@@ -146,6 +193,20 @@ window.addEventListener('resize', fit);
 SLIDES.forEach((s, i) => { const d = document.createElement('i'); d.style.left = (pos[i].x / WORLD_W) * 150 + 'px'; d.style.top = (pos[i].y / WORLD_H) * 62 + 'px'; mini.appendChild(d); });
 mini.appendChild(document.createElement('u'));
 mini.addEventListener('click', (e) => { e.stopPropagation(); toggleMap(); });
+
+// which slide thumbnail is under the pointer (world hit test)
+let hover = -1;
+function hitTest(e) {
+  const r = stage.getBoundingClientRect();
+  const sx = (e.clientX - r.left) / stageScale, sy = (e.clientY - r.top) / stageScale;
+  const wx = cam.x + (sx - 960) / cam.s, wy = cam.y + (sy - 540) / cam.s;
+  for (let i = 0; i < pos.length; i++) if (!live.has(i) && wx >= pos[i].x && wx <= pos[i].x + FW && wy >= pos[i].y && wy <= pos[i].y + FH) return i;
+  return -1;
+}
+stage.addEventListener('mousemove', (e) => {
+  if (e.target !== cv && e.target !== stage && e.target !== world) { if (hover !== -1) hover = -1; return; }
+  hover = hitTest(e); cv.style.cursor = hover >= 0 ? 'pointer' : '';
+});
 
 /* ---------------- Slides inside frames ---------------- */
 let idx = -1, step = 0, cur = null, mapOpen = false;
@@ -166,14 +227,13 @@ function applyStep(dir) {
 function unmount(c) {
   if (!c) return;
   c.def.unmount && c.def.unmount.call(c.ctx, c.el);
-  c.frame.classList.remove('live');
-  gsap.to(c.el, { opacity: 0, duration: 0.5, onComplete: () => c.el.remove() });
+  gsap.to(c.frame, { opacity: 0, duration: 0.4, onComplete: () => { c.frame.remove(); if (frameEls.get(c.i) === c.frame) { frameEls.delete(c.i); live.delete(c.i); } } });
 }
 function titleIn(el) {
   const t = el.querySelector('.t, .big');
   if (!t || !window.SplitText) return;
   const sp = new window.SplitText(t, { type: 'words', wordsClass: 'w' });
-  gsap.from(sp.words, { opacity: 0, y: 46, filter: 'blur(10px)', stagger: 0.05, duration: 0.9, ease: 'expo.out', onComplete: () => sp.revert() });
+  gsap.from(sp.words, { opacity: 0, y: 40, stagger: 0.05, duration: 0.8, ease: 'expo.out', onComplete: () => sp.revert() });
 }
 
 let mounted = [];
@@ -182,14 +242,19 @@ function show(i, atEnd = false) {
   if (mapOpen) closeMap(false);
   if (i === idx && cur) { fly({ x: pos[i].x + FW / 2, y: pos[i].y + FH / 2, s: 1 }); return; }
   const def = SLIDES[i];
-  const frame = frames[i];
+  if (frameEls.has(i)) { const old = mounted.find((m) => m.i === i); if (old) { old.def.unmount && old.def.unmount.call(old.ctx, old.el); mounted = mounted.filter((m) => m !== old); } frameEls.get(i).remove(); }
+  const frame = document.createElement('div');
+  frame.className = 'frame';
   const el = document.createElement('section');
   el.className = 'slide ' + (def.cls || '');
   el.innerHTML = def.html;
   el.style.opacity = 0;
   frame.appendChild(el);
+  world.appendChild(frame);
+  frameEls.set(i, frame); live.add(i);
+  placeFrames();
   const ctx = {};
-  const mine = { def, el, ctx, frame, max: 0 };
+  const mine = { def, el, ctx, frame, max: 0, i };
   cur = mine;
   idx = i;
   step = 0;
@@ -199,12 +264,10 @@ function show(i, atEnd = false) {
     if (cur !== mine) return;
     mounted.forEach((m) => m !== mine && unmount(m));
     mounted = [mine];
-    frame.classList.add('live');
     def.mount && def.mount.call(ctx, el);
     mine.max = stepsOf(def, el);
     step = atEnd ? mine.max : 0;
-    gsap.to(el, { opacity: 1, duration: 0.6 });
-    titleIn(el);
+    if (window.__fast) el.style.opacity = 1; else { gsap.to(el, { opacity: 1, duration: 0.6 }); titleIn(el); }
     afterPaint(() => { if (cur === mine) applyStep(0); });
   });
 }
@@ -249,8 +312,8 @@ window.addEventListener('keydown', (e) => {
   else if (cur && cur.def.key) cur.def.key.call(cur.ctx, k, cur.el);
 });
 stage.addEventListener('click', (e) => {
-  if (e.target.closest('button, a, [data-click], .fghost, #mini')) return;
-  if (mapOpen) return;
+  if (e.target.closest('button, a, [data-click], #mini')) return;
+  if (e.target === cv || e.target === stage || e.target === world || mapOpen) { const h = hitTest(e); if (h >= 0) { show(h); return; } if (mapOpen) return; }
   if (e.clientX < window.innerWidth * 0.18) prev(); else next();
 });
 let tx = null;
@@ -270,6 +333,6 @@ const start = parseInt(location.hash.slice(1), 10);
 document.fonts.ready.then(() => {
   const first = Number.isFinite(start) ? start - 1 : 0;
   // open on the map, then dive into the first frame
-  Object.assign(cam, MAP); apply();
+  Object.assign(cam, MAP); sizeCanvas(); apply();
   setTimeout(() => show(first), 500);
 });

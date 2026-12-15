@@ -49,27 +49,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   background: radial-gradient(1500px 1000px at 50% 35%, #0a1330 0%, #050918 55%, #03050d 100%); }
 #sky { position: absolute; inset: 0; width: 1920px; height: 1080px; }
 #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-#world.flying { will-change: transform; }
-#world svg.routes { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-#world svg.routes path { fill: none; stroke: rgba(121, 227, 255, 0.4); stroke-width: 80; stroke-linecap: round; stroke-dasharray: 60 220; }
-.orb { position: absolute; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle at 34% 30%, #fff6da 0%, #f2c14e 30%, #a8721a 62%, #3a2608 100%); }
-.orb-halo { position: absolute; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(242, 193, 78, 0.28) 0%, rgba(242, 193, 78, 0.07) 40%, transparent 68%); }
-.wlabel { position: absolute; pointer-events: none; white-space: nowrap; }
-.wlabel b { display: block; font-family: var(--mono); font-size: 640px; color: var(--gold); font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
-.wlabel span { display: block; font-size: 440px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin-top: 40px; color: var(--ink); }
-
-.frame { position: absolute; width: 1920px; height: 1080px; }
-.fghost { position: absolute; inset: 0; border-radius: 56px; border: 5px solid rgba(121, 227, 255, 0.22); background: rgba(10, 18, 44, 0.55);
-  display: flex; flex-direction: column; justify-content: flex-end; padding: 90px 110px; cursor: pointer; transition: border-color 0.4s, background 0.4s, opacity 0.6s; }
-.fghost:hover { border-color: var(--gold); background: rgba(20, 30, 70, 0.7); }
-.fghost i { font-style: normal; font-family: var(--mono); font-size: 90px; color: var(--gold); }
-.fghost b { font-size: 140px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.02; color: var(--ink); margin-top: 20px; }
-.frame.live .fghost { opacity: 0; pointer-events: none; }
-
+.frame { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#world.flying .frame { will-change: transform; }
 .slide { position: absolute; inset: 0; padding: 84px 112px 130px; display: flex; flex-direction: column; }
 .slide.enter { animation: frameIn 0.9s var(--ease) both; }
-@keyframes frameIn { from { opacity: 0; filter: blur(10px); } to { opacity: 1; filter: none; } }
+@keyframes frameIn { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---------- HUD ---------- */
 #hud-where { position: absolute; left: 112px; top: 40px; font-size: 24px; color: var(--mute); z-index: 20; letter-spacing: 0.01em; pointer-events: none; display: flex; gap: 14px; align-items: center; }
@@ -84,7 +68,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #mini i { position: absolute; width: 4px; height: 3px; border-radius: 1px; background: rgba(121, 227, 255, 0.45); }
 #mini i.done { background: rgba(242, 193, 78, 0.6); }
 #mini u { position: absolute; border: 2px solid var(--gold); border-radius: 3px; }
-#maphint { position: absolute; left: 0; right: 0; bottom: 96px; text-align: center; font-size: 28px; color: var(--ink-2); z-index: 20; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+#maphint { position: absolute; left: 0; right: 0; top: 36px; text-align: center; font-size: 28px; color: var(--ink-2); z-index: 20; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
 #maphint.on { opacity: 1; }
 kbd { font-family: var(--mono); font-size: 0.85em; border: 1.5px solid var(--line-2); border-bottom-width: 3px; border-radius: 8px; padding: 2px 10px; color: var(--ink-2); background: rgba(10, 18, 44, 0.8); }
 
@@ -101,8 +85,8 @@ kbd { font-family: var(--mono); font-size: 0.85em; border: 1.5px solid var(--lin
 .center { display: grid; place-items: center; }
 
 /* ---------- Build steps ---------- */
-[data-s] { opacity: 0; transform: translate3d(0, 26px, 0); filter: blur(8px); transition: opacity 0.7s var(--ease), transform 0.9s var(--ease), filter 0.7s var(--ease), background 0.5s var(--ease), border-color 0.5s var(--ease); }
-[data-s].on { opacity: 1; transform: none; filter: none; }
+[data-s] { opacity: 0; transform: translate3d(0, 26px, 0); transition: opacity 0.7s var(--ease), transform 0.9s var(--ease), background 0.5s var(--ease), border-color 0.5s var(--ease); }
+[data-s].on { opacity: 1; transform: none; }
 [data-s][data-fx="scale"] { transform: scale(0.9); }
 [data-s][data-fx="left"] { transform: translate3d(-40px, 0, 0); }
 [data-s][data-fx="right"] { transform: translate3d(40px, 0, 0); }

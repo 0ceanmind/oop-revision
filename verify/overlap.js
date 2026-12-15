@@ -1,6 +1,7 @@
 // Paste-able checker: reports text that overlaps other text, spills out of its card, or leaves the frame.
 // Usage in the page: await window.__overlap(fromIndex, toIndex)
 window.__overlap = async function (from = 0, to = 999) {
+  if (!document.getElementById('qa-style')) { const st = document.createElement('style'); st.id = 'qa-style'; st.textContent = '*, *::before, *::after { transition: none !important; animation-duration: 0s !important; animation-delay: 0s !important; }'; document.head.appendChild(st); }
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // one rectangle per rendered line, trimmed to the glyph band so tight leading is not an overlap
   const lineRects = (n) => {
@@ -18,7 +19,7 @@ window.__overlap = async function (from = 0, to = 999) {
   for (let i = from; i < Math.min(to, total); i++) {
     window.__deck.go(i, true);
     await wait(150); while (window.__deck.flying) await wait(50); await wait(window.__fast ? 1700 : 2300);
-    const el = document.querySelector('.frame.live .slide');
+    const all = document.querySelectorAll('#world .frame .slide'); const el = all[all.length - 1];
     if (!el) { report.push([i + 1, 'no live slide']); continue; }
     const fr = el.getBoundingClientRect();
     const leaves = [...el.querySelectorAll('*')].filter((n) => !n.closest('svg, [data-free]') && [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && visible(n, el));
